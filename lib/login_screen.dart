@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+// Asegúrate de tener lottie en tu pubspec.yaml
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false;
+
+  // Colores del Proyecto
+  final Color azulGrisaceo = const Color(0xFF2C3E50);
+  final Color grisSuave = const Color(0xFFF2F4F4);
+
+  // --- FUNCIÓN DE ERROR CON ANIMACIÓN ---
+  void _mostrarErrorAnimado(String mensaje) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Animación de calavera nativa en Flutter (sin depender de LottieFiles)
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.8, end: 1.2),
+                duration: const Duration(milliseconds: 600),
+                curve: Curves.elasticOut,
+                builder: (context, value, child) {
+                  return Transform.scale(
+                    scale: value,
+                    child: const Text("💀", style: TextStyle(fontSize: 80)),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
+              Text(
+                "¡ACCESO DENEGADO!",
+                style: GoogleFonts.montserrat(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: Colors.redAccent,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                mensaje,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF7F8C8D)),
+              ),
+              const SizedBox(height: 25),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: azulGrisaceo,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text(
+                    "REINTENTAR",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _login() async {
+    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
+      _mostrarErrorAnimado("Por favor, llena todos los campos.");
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+      if (mounted) context.go('/menu');
+    } on FirebaseAuthException catch (e) {
+      String mensaje = "Ocurrió un error inesperado.";
+      if (e.code == 'user-not-found') {
+        mensaje = "No existe ningún usuario con este correo.";
+      } else if (e.code == 'wrong-password') {
+        mensaje = "La contraseña es incorrecta.";
+      } else if (e.code == 'invalid-email') {
+        mensaje = "El formato del correo no es válido.";
+      } else if (e.code == 'user-disabled') {
+        mensaje = "Este usuario ha sido deshabilitado.";
+      } else if (e.code == 'network-request-failed') {
+        mensaje = "Error de red. Revisa tu conexión a internet.";
+      } else {
+        mensaje = "Error: ${e.message}";
+      }
+      _mostrarErrorAnimado(mensaje);
+    } catch (e) {
+      _mostrarErrorAnimado("Error técnico: $e");
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 40),
+          child: Column(
+            children: [
+              // Icono de administración premium y estilizado
+              Container(
+                padding: const EdgeInsets.all(25),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: azulGrisaceo.withValues(alpha: 0.15),
+                      blurRadius: 25,
+                      spreadRadius: 5,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: azulGrisaceo.withValues(alpha: 0.05),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons
+                        .admin_panel_settings, // Un ícono más específico para un admin
+                    size: 70,
+                    color: azulGrisaceo,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                "ADMINISTRACIÓN",
+                style: GoogleFonts.montserrat(
+                  letterSpacing: 4,
+                  fontWeight: FontWeight.bold,
+                  color: azulGrisaceo,
+                ),
+              ),
+              const SizedBox(height: 50),
+              _buildTextField("Correo", Icons.email_outlined, _emailController),
+              const SizedBox(height: 20),
+              _buildTextField(
+                "Contraseña",
+                Icons.lock_outline,
+                _passwordController,
+                isPass: true,
+              ),
+              const SizedBox(height: 40),
+              SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: azulGrisaceo,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    elevation: 0,
+                  ),
+                  onPressed: _isLoading ? null : _login,
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text(
+                          "ENTRAR",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTextField(
+    String label,
+    IconData icon,
+    TextEditingController controller, {
+    bool isPass = false,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: isPass,
+      decoration: InputDecoration(
+        prefixIcon: Icon(icon, color: azulGrisaceo),
+        labelText: label,
+        labelStyle: const TextStyle(color: Color(0xFF95A5A6)),
+        filled: true,
+        fillColor: grisSuave,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+}
